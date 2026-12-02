@@ -18,6 +18,10 @@ def create_app():
 
     app.register_blueprint(products_bp)
 
+    from .routes.auth import bp as auth_bp
+
+    app.register_blueprint(auth_bp)
+
     with app.app_context():
         db.create_all()
 
