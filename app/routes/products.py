@@ -107,5 +107,9 @@ def delete_product(product_id):
     if product is None:
         return jsonify(error="product not found"), 404
     db.session.delete(product)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(error="product is referenced by existing orders"), 409
     return "", 204
