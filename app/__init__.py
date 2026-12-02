@@ -13,6 +13,14 @@ def create_app():
     app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
     db.init_app(app)
 
+    from . import models  # noqa: F401  让 SQLAlchemy 知道有哪些表
+    from .routes.products import bp as products_bp
+
+    app.register_blueprint(products_bp)
+
+    with app.app_context():
+        db.create_all()
+
     @app.get("/health")
     def health():
         return jsonify(status="ok")
