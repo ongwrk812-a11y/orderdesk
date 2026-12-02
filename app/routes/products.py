@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import db
 from ..models import Product
+from ..security import login_required
 
 bp = Blueprint("products", __name__, url_prefix="/products")
 
@@ -47,6 +48,7 @@ def list_products():
 
 
 @bp.post("")
+@login_required
 def create_product():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -74,6 +76,7 @@ def get_product(product_id):
 
 
 @bp.put("/<int:product_id>")
+@login_required
 def update_product(product_id):
     product = db.session.get(Product, product_id)
     if product is None:
@@ -98,6 +101,7 @@ def update_product(product_id):
 
 
 @bp.delete("/<int:product_id>")
+@login_required
 def delete_product(product_id):
     product = db.session.get(Product, product_id)
     if product is None:
