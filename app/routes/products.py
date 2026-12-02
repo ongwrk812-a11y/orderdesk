@@ -64,3 +64,44 @@ def create_product():
         db.session.rollback()
         return jsonify(error="sku already exists"), 409
     return jsonify(product.to_dict()), 201
+
+@bp.get("/<int:product_id>")
+def get_product(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        return jsonify(error="product not found"), 404
+    return jsonify(product.to_dict())
+
+
+@bp.put("/<int:product_id>")
+def update_product(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        return jsonify(error="product not found"), 404
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="request body must be a JSON object"), 400
+
+    fields, error = parse_product(data)
+    if error:
+        return jsonify(error=error), 400
+
+    for key, value in fields.items():
+        setattr(product, key, value)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify(error="sku already exists"), 409
+    return jsonify(product.to_dict())
+
+
+@bp.delete("/<int:product_id>")
+def delete_product(product_id):
+    product = db.session.get(Product, product_id)
+    if product is None:
+        return jsonify(error="product not found"), 404
+    db.session.delete(product)
+    db.session.commit()
+    return "", 204
