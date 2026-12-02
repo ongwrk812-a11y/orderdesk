@@ -1,8 +1,9 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from sqlalchemy.exc import IntegrityError
 
 from .. import db
 from ..models import User
+from ..security import create_token, login_required
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
 
@@ -43,3 +44,26 @@ def register():
         db.session.rollback()
         return jsonify(error="username already exists"), 409
     return jsonify(user.to_dict()), 201
+
+@bp.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="request body must be a JSON object"), 400
+
+    username = data.get("username")
+    password = data.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify(error="username and password are required"), 400
+
+    user = User.query.filter_by(username=username.strip()).first()
+    if user is None or not user.check_password(password):
+        return jsonify(error="invalid username or password"), 401
+
+    return jsonify(access_token=create_token(user.id), token_type="Bearer")
+
+
+@bp.get("/me")
+@login_required
+def me():
+    return jsonify(g.current_user.to_dict())
