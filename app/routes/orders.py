@@ -126,3 +126,47 @@ def get_order(order_id):
     if order is None:
         return jsonify(error="order not found"), 404
     return jsonify(order.to_dict())
+
+@bp.patch("/<int:order_id>/status")
+@login_required
+def update_order_status(order_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("status") != "cancelled":
+        return jsonify(error='status must be "cancelled"'), 400
+
+    try:
+        # 先锁订单行：两个取消请求同时到达时，第二个要等第一个提交完，
+        # 才会看到状态已经变了，避免库存被加回两次。
+        order = db.session.execute(
+            db.select(Order)
+            .where(Order.id == order_id, Order.user_id == g.current_user.id)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if order is None:
+            db.session.rollback()
+            return jsonify(error="order not found"), 404
+        if order.status != "placed":
+            db.session.rollback()
+            return jsonify(error=f"order is already {order.status}"), 409
+
+        product_ids = sorted(item.product_id for item in order.items)
+        products = (
+            db.session.execute(
+                db.select(Product)
+                .where(Product.id.in_(product_ids))
+                .order_by(Product.id)
+                .with_for_update()
+            )
+            .scalars()
+            .all()
+        )
+        by_id = {p.id: p for p in products}
+        for item in order.items:
+            by_id[item.product_id].stock += item.quantity
+        order.status = "cancelled"
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
+
+    return jsonify(order.to_dict())
